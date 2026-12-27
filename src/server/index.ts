@@ -123,7 +123,10 @@ function reject(socket: Duplex, status: string): void {
 }
 
 server.on('upgrade', (req, socket, head) => {
-  const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+  // Until ws takes the socket over nobody else listens: a reset here must not take the process down.
+  socket.on('error', () => socket.destroy());
+  // The path only (never `new URL`, which throws on request targets such as "//").
+  const pathname = (req.url ?? '/').split('?', 1)[0];
   if (pathname !== '/ws') return reject(socket, '404 Not Found');
   const origin = String(req.headers.origin ?? '');
   if (config.allowedOrigins.length > 0 && !config.allowedOrigins.includes(origin)) {
