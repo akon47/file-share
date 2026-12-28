@@ -58,12 +58,15 @@ pipeline {
         stage('Push') {
             steps {
                 withCredentials([usernamePassword(credentialsId: DOCKER_CREDENTIALS_ID, usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
-                    sh '''
-                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
-                        docker push ${IMAGE}:${TAG}
-                        docker push ${IMAGE}:latest
-                        docker logout
-                    '''
+                    // Layers that already arrived are skipped, so trying again after a registry hiccup is cheap.
+                    retry(3) {
+                        sh '''
+                            echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                            docker push ${IMAGE}:${TAG}
+                            docker push ${IMAGE}:latest
+                            docker logout
+                        '''
+                    }
                 }
             }
         }
